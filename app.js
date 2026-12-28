@@ -45,13 +45,14 @@ function pack(id,title,type,pairs){return {id,title,type,rows:pairs.map(([en,zh]
 const defaults=[cafe,pack('travel','在机场办理登机','旅行英语',[
 ['Where can I check in?','在哪里办理登机手续？'],['Could I have a window seat?','能给我一个靠窗的座位吗？'],['I only have a carry-on.','我只有一件随身行李。'],['Which gate should I go to?','我应该去哪个登机口？'],['Has the flight been delayed?','航班延误了吗？'],['What time does boarding start?','什么时候开始登机？'],['Where is the baggage claim area?','行李提取处在哪里？'],['I seem to have lost my bag.','我的包好像丢了。']]),pack('work','在会议中表达观点','职场英语',[
 ['Can I add something here?','我能补充一点吗？'],['Let me give you an example.','我来举个例子。'],['I see what you mean.','我明白你的意思。'],['Could you walk me through it?','能给我详细讲一下吗？'],['What if we try a different approach?','要不我们换个办法试试？'],["I'm not sure I agree.","我不太同意。"],['That works for me.','我觉得可以。'],["Let's pick this up tomorrow.",'我们明天接着讨论吧。']])]
-const state={id:'cafe',positions:{},stars:[],done:[],custom:[],shadow:true,translate:true,rate:1,gap:1,accent:'en-US'}
+const films=filmsFor(defaults)
+const state={days:{},history:[],words:[],wrong:[],bookmarks:[],checks:[],reviewed:{},cc:0,engine:'basic',chats:{},id:'cafe',positions:{},stars:[],done:[],custom:[],shadow:true,translate:true,rate:1,gap:1,accent:'en-US'}
 try{Object.assign(state,JSON.parse(localStorage.getItem('echo.1')||'{}'))}catch{}
 let toastTimer
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,3000)}
 function save(){try{localStorage.setItem('echo.1',JSON.stringify(state))}catch{toast('浏览器存储空间不足，本次进度只能临时保留。')}}
-const all=()=>defaults.concat(state.custom)
-let lesson=all().find(l=>l.id===state.id)||cafe, index=state.positions[lesson.id]||0
+const all=()=>films.concat(units,state.custom)
+let lesson=all().find(l=>l.id===state.id)||films.at(-1), index=state.positions[lesson.id]||0
 const row=()=>lesson.rows[index], key=(i=index)=>lesson.id+':'+i
 let loop=false,synthetic=false,rec=null,url=null,player=null,ready=false,playing=false,serial=0,timer,watch,finished,utter
 const track=new Audio()
@@ -79,12 +80,13 @@ function setLesson(l,i=state.positions[l.id]||0){
  if(player?.destroy)player.destroy()
  player=null;$('youtube').replaceChildren()
  $('title').textContent=l.title
- $('level').hidden=!defaults.includes(l);$('level').textContent=l.id==='work'?'B1 中级':'A2 初级'
- $('meta').innerHTML=icon('folder')+esc(l.type)+'<em></em>'+l.rows.length+' 句<em></em>'+(l.id==='cafe'?'美式英语':l.video?'YouTube 原声':'合成语音')
+ $('level').hidden=!l.level;$('level').textContent=(l.level||'')+' '+(levelsZH[levels.indexOf(l.level)]||'')
+ $('meta').innerHTML=icon('folder')+esc(l.type)+'<em></em>'+l.rows.length+' 句<em></em>'+(l.film?'视频示范':l.video?'YouTube 原声':'合成语音')
+ setupFilm(l)
  $('count').textContent=l.rows.length
  $('translate').hidden=!l.rows.some(r=>r.zh)
  $('cover').classList.toggle('generic',l.id!=='cafe')
- $('cover').hidden=!!l.video;$('youtube').hidden=!l.video;$('ytbar').hidden=!l.video
+ $('cover').hidden=!!l.video||!!l.film;$('youtube').hidden=!l.video;$('ytbar').hidden=!l.video
  $('voice').textContent='切换合成语音'
  $('clip').hidden=false;$('ytSpeed').hidden=false
  if(l.video)loadYT()
@@ -100,11 +102,11 @@ function choose(i,play=false){
  if(lesson.id==='cafe')track.src='cafe'+index+'.wav'
  pressed('translate',state.translate);pressed('mode',state.shadow)
  $('clip').textContent='播放本句 '+clock(row().start||0)
- rateLabel();seekDisplay(0);phrase();renderList()
+ rateLabel();seekDisplay(0);phrase();renderList();syncStudio()
  if(play)listen()
 }
 function stop(){
- serial++;clearTimeout(timer);clearInterval(watch);finished=null
+ serial++;stopFilm();clearTimeout(timer);clearInterval(watch);finished=null
  if(rec)endMic(true)
  track.onended=null;track.onerror=null;track.pause()
  if(utter){speechSynthesis.cancel();utter=null}
@@ -119,11 +121,11 @@ function seekDisplay(value){
  $('progress').disabled=lesson.id!=='cafe';$('time').textContent=clock(value*duration)+' / '+clock(duration)
 }
 track.ontimeupdate=()=>{if(lesson.id==='cafe')seekDisplay(Math.min(1,track.currentTime/3.2))}
-function rateLabel(){$('speed').textContent=$('ytSpeed').textContent=state.rate===1?'1.0×':state.rate+'×'}
+function rateLabel(){$('filmRate').textContent=state.rate+'×';$('speed').textContent=$('ytSpeed').textContent=state.rate===1?'1.0×':state.rate+'×'}
 function changeRate(){
  let rates=[.5,.75,1,1.25,1.5]
  state.rate=rates[(rates.indexOf(state.rate)+1)%rates.length]
- rateLabel();save();track.playbackRate=state.rate
+ rateLabel();save();track.playbackRate=state.rate;$('movie').playbackRate=state.rate
  if(ready)player.setPlaybackRate(state.rate)
  if(utter)listen()
 }
@@ -141,11 +143,11 @@ function listen(after=null,resume=false){
  showPlaying(true)
  function done(){
  if(id!==serial)return
- clearInterval(watch);showPlaying(false);finished=null
+ clearInterval(watch);showPlaying(false);finished=null;activity('listen',lesson,index)
  if(after)after()
  else if(loop){$('status').textContent='单句循环中 · 点击循环按钮停止';timer=setTimeout(()=>listen(),state.gap*1000)}
  }
- if(lesson.id==='cafe'){
+ if(lesson.film&&!filmBroken){playClip(done,id)}else if(lesson.id==='cafe'){
  if(!resume||track.ended)track.currentTime=0
  track.playbackRate=state.rate;track.onended=done
  track.play().catch(()=>{if(id===serial)speak(row().en,done)})
@@ -206,16 +208,16 @@ const tips={
 }
 function tip(word=''){
  const w=word.toLowerCase()
- if(tips[w])return tips[w]
+ if(tips[w]||coaching[w])return tips[w]||coaching[w]
  if(/^th/.test(w))return '注意 th 的发音，舌尖轻触上下门牙，留缝让气流通过。'
  if(/^r/.test(w))return '发开头的 /r/ 时，舌尖抬起但不要碰到上颚，双唇略圆。'
  if(/^v/.test(w))return '用上齿轻触下唇发 /v/，让声带振动。'
  if(/ing$/.test(w))return '注意 -ing 的尾音 /ŋ/，舌根抬起，不要多加一个 /ɡ/。'
- return row().tip||'点击英文单词听慢速示范。先模仿重读音节，再把相邻的词连起来读，最后对照自己的录音。'
+ return row().tip||coaching[row().focus]||'点击英文单词听慢速示范。先模仿重读音节，再把相邻的词连起来读，最后对照自己的录音。'
 }
 function coach(word){
  stop();$('advice').hidden=false;pressed('hint',true)
- $('advice').textContent=word+' · '+tip(word)
+ wordDetail(word)
  speak(word,()=>{},.72)
 }
 const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition
@@ -241,19 +243,19 @@ function endMic(abort=false){
 async function showRhythm(blob,box){
  const Context=window.OfflineAudioContext||window.webkitOfflineAudioContext
  if(!Context)return
- const isCafe=lesson.id==='cafe',src=track.src,rate=state.rate
+ const ref=lesson.film?row().ref:null,rate=state.rate
  async function analyze(buffer){
  const ctx=new Context(1,1,24000)
  const data=await ctx.decodeAudioData(buffer)
- return Core.rhythm(data.getChannelData(0),data.sampleRate)
+ const samples=data.getChannelData(0),value=Core.rhythm(samples,data.sampleRate)
+ if(value)value.tone=Core.ending(samples,data.sampleRate)
+ return value
  }
- let mine,ref
+ let mine
  try{mine=await analyze(await blob.arrayBuffer())}catch{return}
  if(!box.isConnected)return
  if(!mine){box.textContent='没有检测到清晰的声音起伏，请检查麦克风或换到更安静的环境。';return}
- if(isCafe){
- try{ref=await analyze(await (await fetch(src)).arrayBuffer())}catch{}
- }
+ recordProgress()
  if(!box.isConnected)return
  function meter(name,data,speed){
  const bars=data.peaks.map(v=>'<b style="height:'+Math.max(5,v)+'%"></b>').join('')
@@ -269,7 +271,13 @@ async function showRhythm(blob,box){
  else if(ratio<.78)message='比示范用时短。听听有没有漏词或吞掉尾音，试着放慢一点。'
  else message='整句时长和示范接近。对比两条音量图，听听重读的位置是否相似。'
  }
- box.innerHTML='<b>跟读节奏</b>'+(ref?meter('示范',ref,rate):'')+meter('我',mine,1)+'<p>'+message+'</p>'
+ const pitch=mine.tone&&ref?.tone?('句尾音高估计 · 示范'+ref.tone+'，你的录音'+mine.tone+'。'+(mine.tone===ref.tone?'试着保持这个走向，连读整句。':'重听最后几个音节，模仿声音的高低变化。')+' 语调可随意图变化。'):'句尾音高信息不足，暂不比较语调。'
+ box.innerHTML='<b>跟读节奏</b>'+(ref?meter('示范',ref,rate):'')+meter('我',mine,1)+'<p>'+message+'</p><p>'+pitch+'</p>'
+}
+function recordProgress(){
+ if(!state.done.includes(key())){state.done.push(key());renderList()}
+ state.reviewed[key()]=localDate()
+ activity('record',lesson,index)
 }
 function report(r){
  const heard=r.heard.trim()
@@ -291,9 +299,9 @@ function report(r){
  if(w)html+='<p>'+esc(w)+' · '+esc(tip(w))+'</p>'
  html+='<div>点击上方单词听慢读。匹配度仅反映识别文本与原句的接近程度。</div>'
  }else{
- html='<strong>'+(url?'已录音，暂时没有逐词反馈':'没有收到语音')+'</strong><p>'+(!Recognition?'浏览器不支持语音识别，请使用新版 Chrome。':r.error==='network'?'浏览器语音服务连接失败，请检查网络。':r.error==='not-allowed'?'请允许浏览器使用语音识别。':'请靠近麦克风，等到提示后再读一遍。')+'</p><p>'+esc(tip())+'</p>'
+ html='<strong>'+(url?'已录音，暂时没有逐词反馈':'没有收到语音')+'</strong><p>'+(state.engine==='basic'?'基础模式只分析节奏。点击上方识别设置，可选择本地英语识别。':r.failure?esc(r.failure):!Recognition&&state.engine==='browser'?'浏览器不支持语音识别，请使用新版 Chrome。':r.error==='network'?'浏览器语音服务连接失败，请检查网络。':r.error==='not-allowed'?'请允许浏览器使用语音识别。':'请靠近麦克风，等到提示后再读一遍。')+'</p><p>'+esc(tip())+'</p>'
  }
- feedback.innerHTML=html
+ feedback.innerHTML=html;analysisFeedback(r,feedback)
  if(url){
  const audio=document.createElement('audio'),box=document.createElement('div')
  audio.controls=true;audio.src=url;audio.setAttribute('aria-label','我的跟读录音')
@@ -301,14 +309,15 @@ function report(r){
  box.className='rhythm';feedback.append('我的录音',audio,box)
  showRhythm(blob,box)
  }
- if((heard||url)&&!state.done.includes(key())){state.done.push(key());save();renderList()}
+ if(heard&&!url)recordProgress()
 }
 async function startMic(){
  stop();loop=false;pressed('loop',false);phrase()
  if(!navigator.mediaDevices?.getUserMedia){toast('需要 HTTPS 和支持录音的浏览器。');return}
- const r=rec={parts:[],heard:'',asrDone:!Recognition,show(){
+ const useBrowser=state.engine==='browser'&&Recognition
+ const r=rec={parts:[],heard:'',asrDone:!useBrowser,show(){
  if(rec!==r||r.abort||!r.finishing||!r.asrDone||!r.audioDone)return
- rec=null;micButton(false);$('status').textContent='';report(r)
+ rec=null;micButton(false);$('status').textContent='';finishSpeech(r,serial)
  }}
  micButton(true)
  $('feedback').hidden=true;$('status').textContent='请允许麦克风访问…'
@@ -329,7 +338,7 @@ async function startMic(){
  m.ondataavailable=e=>{if(e.data.size)r.parts.push(e.data)}
  m.onstop=()=>{r.audioDone=true;r.show()};m.start()
  }catch{r.audioDone=true}
- if(Recognition){
+ if(useBrowser){
  try{
  const asr=r.asr=new Recognition()
  asr.lang=state.accent;asr.continuous=true;asr.interimResults=true
@@ -345,6 +354,7 @@ async function startMic(){
  tick();r.count=setInterval(()=>{if(--remaining<=0)endMic();else tick()},1000)
  }
  if(state.shadow){
+ if(lesson.film)movie.muted=false
  rec=null
  listen(()=>{
  if(rec!==r||r.finishing)return
@@ -397,8 +407,8 @@ $('modal').onclick=e=>{if(e.target===$('modal')&&e.target.getBoundingClientRect(
 $('home').onclick=$('practice').onclick=()=>{closeDialog();window.scrollTo({top:0,behavior:'smooth'})}
 function collection(stars=false){
  const data=stars?state.stars.map(k=>{const [id,i]=k.split(':');return [all().find(l=>l.id===id),+i]}).filter(([l,i])=>l?.rows[i]):all().map(l=>[l])
- modal(stars?'我的收藏':'素材库',data.map(([l,i],j)=>'<div class="item"><button data-go="'+j+'">'+esc(stars?l.rows[i].en:l.title)+'<span>'+esc(stars?l.title+' · 第 '+(i+1)+' 句':l.type+' · '+l.rows.length+' 句 · '+(l.video?'视频原声':l.id==='cafe'?'美式示范':'合成语音'))+'</span></button>'+(stars||!defaults.includes(l)?'<button data-remove="'+j+'" class="icon" title="'+(stars?'取消收藏':'删除素材')+'">'+icon('close')+'</button>':'')+'</div>').join('')+(data.length?'':'<p>点击练习页上的星标，把想复习的句子收藏到这里。</p>')+(!stars?'<button class="green" id="more">导入新素材</button>':''))
- $('body').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{closeDialog();setLesson(...data[b.dataset.go]);window.scrollTo(0,0)})
+ modal(stars?'我的收藏':'素材库',data.map(([l,i],j)=>'<div class="item"><button data-go="'+j+'">'+esc(stars?l.rows[i].en:l.title)+'<span>'+esc(stars?l.title+' · 第 '+(i+1)+' 句':l.type+' · '+l.rows.length+' 句 · '+(l.video?'视频原声':l.film?'视频示范':'合成语音'))+'</span></button>'+(stars||state.custom.includes(l)?'<button data-remove="'+j+'" class="icon" title="'+(stars?'取消收藏':'删除素材')+'">'+icon('close')+'</button>':'')+'</div>').join('')+(data.length?'':'<p>点击练习页上的星标，把想复习的句子收藏到这里。</p>')+(!stars?'<button class="green" id="more">导入新素材</button>':''))
+ $('body').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{closeDialog();const [target,pos]=data[b.dataset.go];openLesson(target.id,pos)})
  $('body').querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{
  const [l,i]=data[b.dataset.remove]
  if(stars)star(l.id+':'+i)
@@ -406,7 +416,7 @@ function collection(stars=false){
  state.custom=state.custom.filter(x=>x.id!==l.id)
  for(const k of ['stars','done'])state[k]=state[k].filter(v=>!v.startsWith(l.id+':'))
  delete state.positions[l.id]
- if(l===lesson)setLesson(cafe)
+ if(l===lesson){state.id='cafe';openLesson('cafe')}
  save()
  }
  collection(stars)
@@ -446,7 +456,7 @@ function importer(){
  if(!rows.length){$('error').textContent=$('pick').checked?'未筛选到常用表达，请取消勾选或更换文字稿。':'请粘贴英文文字稿，或选择 SRT、VTT、TXT 文件。';return}
  if(rows.length>1500){$('error').textContent='每次最多 1500 句，请分段导入或勾选只选常用表达。';return}
  const l={id:'local'+Date.now(),title:$('name').value.trim()||rows[0].en.slice(0,48),type:id?'YouTube 素材':'自选素材',video:timed?id:null,rows}
- state.custom.unshift(l);closeDialog();setLesson(l);toast('已生成 '+rows.length+' 句练习')
+ state.custom.unshift(l);save();closeDialog();openLesson(l.id,0);toast('已生成 '+rows.length+' 句练习')
  }
 }
 $('add').onclick=importer
@@ -454,15 +464,14 @@ $('help').onclick=()=>modal('怎样练习影子跟读','<b>先听节奏，再跟
 $('prefs').onclick=()=>{
  modal('练习设置','<label>播放速度<select id="rate">'+[.5,.75,1,1.25,1.5].map(v=>'<option value="'+v+'">'+v+'×</option>').join('')+'</select></label><label>循环与录音前的间隔<select id="gap">'+[.5,1,2,3,5].map(v=>'<option value="'+v+'">'+v+' 秒</option>').join('')+'</select></label><label>语音识别与合成口音<select id="accent"><option value="en-US">美式英语</option><option value="en-GB">英式英语</option></select></label><p>原声不随口音设置改变。录音只在本页临时保存，切换句子后清除。浏览器可能将声音交给在线语音服务识别。</p><button class="green" id="apply">保存设置</button>')
  for(const k of ['rate','gap','accent'])$(k).value=state[k]
- $('apply').onclick=()=>{state.rate=+$('rate').value;state.gap=+$('gap').value;state.accent=$('accent').value;rateLabel();save();closeDialog()}
+ $('apply').onclick=()=>{state.rate=+$('rate').value;$('movie').playbackRate=state.rate;state.gap=+$('gap').value;state.accent=$('accent').value;rateLabel();save();closeDialog()}
 }
 document.addEventListener('keydown',e=>{
- if($('modal').open||e.altKey||e.ctrlKey||e.metaKey||e.repeat)return
+ if($('studio').hidden||$('modal').open||e.altKey||e.ctrlKey||e.metaKey||e.repeat)return
  if(e.target.matches('.word')&&['Enter',' '].includes(e.key)){e.preventDefault();coach(e.target.textContent);return}
  if(e.target.matches('audio,input,textarea,select')||e.key===' '&&e.target.matches('button:focus-visible'))return
  const id={ArrowLeft:'prev',ArrowRight:'next',' ':'replay',r:'record',l:'loop'}[e.key]
  if(id){e.preventDefault();$(id).click()}
 })
 window.addEventListener('pagehide',stop)
-setLesson(lesson,index)
 

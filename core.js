@@ -119,6 +119,41 @@ function rhythm(samples,sampleRate){
  })
  return {peaks,duration:trace.length*.02,pause:gap*.02,pauseAt:gapStart*.02}
 }
-return {parse,words,videoID,match,highlights,rhythm}
+// Estimate a phrase-final pitch trend only when both windows have periodic speech.
+function ending(samples,rate){
+ const votes=[0,.006,.012].map(shift=>toneWindow(samples.subarray(0,Math.max(0,samples.length-Math.round(shift*rate))),rate))
+ return votes[0]&&votes.every(t=>t===votes[0])?votes[0]:null
+}
+function toneWindow(samples,rate){
+ const stride=Math.max(1,Math.round(rate/8000)),hz=rate/stride
+ const length=Math.round(hz*.04),hop=Math.round(hz*.02),periods=[]
+ const lo=Math.floor(hz/380),hi=Math.ceil(hz/85)
+ for(let pos=samples.length-1-length*stride;pos>=0;pos-=hop*stride){
+ if(periods.length&&periods[0].pos-pos>rate*.68)break
+ let sum=0
+ for(let j=0;j<length;j++)sum+=samples[pos+j*stride]**2
+ if(sum/length<.000035)continue
+ let best=.72,lag=0
+ for(let k=lo;k<=hi;k++){
+ let num=0,den=0
+ for(let j=0;j<length-k;j++){
+ const x=samples[pos+j*stride],y=samples[pos+(j+k)*stride]
+ num+=x*y;den+=x*x+y*y
+ }
+ const quality=2*num/den
+ if(quality>best+.022){lag=k;best=quality}
+ }
+ if(lag)periods.push({pos,f:hz/lag})
+ }
+ if(periods.length<9)return null
+ const median=values=>values.sort((a,b)=>a-b)[Math.floor(values.length/2)]
+ const first=periods.filter(p=>periods[0].pos-p.pos>rate*.22)
+ if(first.length<4)return null
+ const change=12*Math.log2(median(periods.slice(0,4).map(p=>p.f))/median(first.slice(0,8).map(p=>p.f)))
+ if(Math.abs(change)>9)return null
+ if(Math.abs(change)>1.1&&Math.abs(change)<2.8)return null
+ return change>=2.8?'上扬':change<= -2.8?'下降':'平稳'
+}
+return {parse,words,videoID,match,highlights,rhythm,ending}
 })()
 if(typeof module!=='undefined')module.exports=Core

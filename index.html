@@ -6,16 +6,25 @@
 <meta name="theme-color" content="#008866">
 <title>EchoTalk · 英语影子跟读</title>
 <link rel="icon" href="logo.svg">
-<link rel="stylesheet" href="style.css?v=2">
-<script defer src="core.js?v=2"></script><script defer src="app.js?v=2"></script>
+<link rel="stylesheet" href="style.css?v=3"><link rel="stylesheet" href="platform.css?v=3">
+<script defer src="core.js?v=3"></script>
+<script defer src="timings.js?v=3"></script>
+<script defer src="courses.js?v=3"></script>
+<script defer src="lexicon.js?v=3"></script>
+<script defer src="engine.js?v=3"></script>
+<script defer src="app.js?v=3"></script>
+<script defer src="platform.js?v=3"></script>
+<script defer src="dialogue.js?v=3"></script>
 </head>
 <body>
 <header><div class="wrap bar">
 <button class="brand" id="home"><img src="logo.svg" width="36" height="36" alt="">EchoTalk</button>
-<nav><button id="practice" class="active"><i data-i="head"></i>跟读练习</button><button id="library"><i data-i="library"></i>素材库</button><button id="stars"><i data-i="star"></i>我的收藏</button></nav>
+<nav><button data-to="home">首页</button><button data-to="videos">视频学习</button><button data-to="practice" id="practice">口语练习</button><button data-to="chat">AI 对话</button><button data-to="courses" id="library">系统课程</button><button data-to="me" id="stars">个人中心</button></nav>
 <div class="tools"><button id="add" class="green"><i data-i="plus"></i>导入 YouTube</button><button class="icon" id="prefs" aria-label="练习设置" title="练习设置"><i data-i="settings"></i></button></div>
 </div></header>
-<main class="wrap">
+<main id="screen" class="wrap"></main>
+<main class="wrap" id="studio" hidden>
+<div class="trail"><button id="backlist">‹ 返回</button><div><button id="bookmark"></button><button id="other">切换素材</button></div></div>
 <div class="heading">
 <div><div class="title"><h1 id="title"></h1><span id="level"></span></div><div id="meta"></div></div>
 <div class="mode"><button id="mode" aria-pressed="true"><i data-i="wave"></i>影子跟读<span class="switch"></span></button><button class="icon" id="help" title="使用说明与快捷键" aria-label="使用说明与快捷键"><i data-i="help"></i></button></div>
@@ -23,6 +32,7 @@
 <div class="layout">
 <section class="left">
 <div id="media">
+<div id="cinema" hidden><video controls playsinline id="movie" preload="metadata"></video><div id="cc"></div><div id="loading" hidden>正在载入视频…</div></div>
 <div id="cover">
 <button id="big" aria-label="播放示范"><i data-i="play"></i></button>
 <div id="controls">
@@ -36,8 +46,9 @@
 <div id="youtube" hidden></div>
 </div>
 <div id="ytbar" hidden><button id="clip" class="soft"></button><button id="ytSpeed">1.0×</button><button id="voice"></button></div>
+<div id="filmTools" hidden><button id="whole">连续播放</button><button id="part">播放本句</button><button id="filmRate">1.0×</button><button id="subMode">双语字幕</button></div>
 <article class="card focus">
-<div class="line"><span id="which"></span><div><button class="icon" id="hint" title="发音技巧" aria-label="发音技巧"><i data-i="bulb"></i></button><button class="icon" id="fav" title="收藏句子" aria-label="收藏句子"><i data-i="star"></i></button></div></div>
+<div class="line"><span id="which"></span><button class="textlink" id="reveal" hidden>显示原文</button><div><button class="icon" id="hint" title="发音技巧" aria-label="发音技巧"><i data-i="bulb"></i></button><button class="icon" id="fav" title="收藏句子" aria-label="收藏句子"><i data-i="star"></i></button></div></div>
 <div class="sentence"><div id="phrase" lang="en"></div><div id="translation"></div></div>
 <div id="advice" hidden></div>
 <div class="actions">
@@ -47,9 +58,9 @@
 <button class="round" id="loop" aria-pressed="false" title="单句循环 (L)" aria-label="单句循环"><i data-i="loop"></i></button>
 <button class="round" id="next" title="下一句 (→)" aria-label="下一句"><i data-i="next"></i></button>
 </div>
-<div id="status" aria-live="polite"></div>
+<div class="privacy" id="privacy"></div><div id="status" aria-live="polite"></div>
 <div id="feedback" hidden aria-live="polite"></div>
-</article>
+</article><section class="card task" id="drill"></section>
 </section>
 <aside class="card">
 <div class="listhead"><h2><i data-i="list"></i>句子列表 <small id="count"></small></h2><button id="translate" aria-pressed="true">译文<span class="switch"></span></button></div>

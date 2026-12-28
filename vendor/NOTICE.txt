@@ -1,0 +1,18 @@
+EchoTalk browser speech recognition
+
+vosk.js is the unmodified browser distribution of vosk-browser 0.0.8.
+Author Ciaran O'Reilly and contributors. Apache License 2.0.
+https://github.com/ccoreilly/vosk-browser
+https://registry.npmjs.org/vosk-browser/-/vosk-browser-0.0.8.tgz
+
+Vosk API and Kaldi speech recognition
+https://github.com/alphacep/vosk-api
+https://github.com/kaldi-asr/kaldi
+
+en.tar.gz contains vosk-model-small-en-us-0.15.
+Copyright 2020 Alpha Cephei Inc. Apache License 2.0.
+Original model files repackaged from zip into tar.gz for vosk-browser.
+https://alphacephei.com/vosk/models
+https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+
+See LICENSE.txt in this directory for the license text.
