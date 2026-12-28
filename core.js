@@ -89,6 +89,36 @@ function match(en,spoken){
  }
  return {score:Math.max(0,Math.round(100*(1-d[m][n]/Math.max(m,1)))),status,extra}
 }
-return {parse,words,videoID,match,highlights}
+// Estimate phrase boundaries using 20 ms RMS frames. Trim silence at both ends.
+// The envelope is a relative loudness trace, not an estimate of pronunciation accuracy.
+function rhythm(samples,sampleRate){
+ const size=Math.round(sampleRate*.02)
+ if(!size||samples.length<size*8)return null
+ const frames=[]
+ for(let i=0;i+size<=samples.length;i+=size){
+ let energy=0
+ for(let j=i;j<i+size;j++)energy+=samples[j]*samples[j]
+ frames.push(Math.sqrt(energy/size))
+ }
+ const sorted=frames.slice().sort((a,b)=>a-b)
+ const low=sorted[Math.floor(sorted.length*.08)],high=sorted[Math.floor(sorted.length*.95)]
+ if(high<.002||high<low*2.25)return null
+ const threshold=Math.max(.001,Math.min(high*.38,Math.max(low*2.7,high*.078)))
+ let start=-1,last=-1,gap=0,gapStart=0
+ for(let i=1;i<frames.length-1;i++){
+ if(frames[i]<threshold||(frames[i-1]<threshold&&frames[i+1]<threshold))continue
+ if(start<0)start=i
+ if(last>=0&&i-last-1>gap){gap=i-last-1;gapStart=last+1-start}
+ last=i
+ }
+ if(last-start<7)return null
+ const trace=frames.slice(start,last+1)
+ const peaks=Array.from({length:64},(_,i)=>{
+ const region=trace.slice(Math.floor(i*trace.length/64),Math.ceil((i+1)*trace.length/64))
+ return Math.min(100,Math.round(90*Math.sqrt(Math.max(0,Math.max(...region)-threshold*.45)/high)))
+ })
+ return {peaks,duration:trace.length*.02,pause:gap*.02,pauseAt:gapStart*.02}
+}
+return {parse,words,videoID,match,highlights,rhythm}
 })()
 if(typeof module!=='undefined')module.exports=Core

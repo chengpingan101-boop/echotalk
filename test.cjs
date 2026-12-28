@@ -12,4 +12,17 @@ assert.deepEqual(c.match('Could I get a latte?', 'could I get a latte').score,10
 assert.deepEqual(c.match('I need some time.', 'I need time').status,['ok','ok','miss','ok'])
 assert.deepEqual(c.match("Let's try it.", "Let’s fry it").status,['ok','retry','ok'])
 assert.deepEqual(c.match('I like it', 'I really like it').extra,['really'])
-console.log('12 checks passed')
+assert.equal(c.rhythm(new Float32Array(16000),16000),null)
+const speech=new Float32Array(48000)
+speech.fill(.2,3200,16000)
+speech.fill(.2,28800,40000)
+const sample=c.rhythm(speech,16000)
+assert.equal(sample.pause,.8)
+assert.ok(Math.abs(sample.duration-2.3)<.001)
+for(let i=0;i<12;i++){
+ const data=require('node:fs').readFileSync(__dirname+'/cafe'+i+'.wav')
+ const pcm=new Int16Array(data.buffer,data.byteOffset+44,(data.length-44)/2)
+ const example=c.rhythm(Float32Array.from(pcm,v=>v/32768),24000)
+ assert.ok(example.duration>1.5&&example.duration<3.2)
+}
+console.log('27 checks passed')

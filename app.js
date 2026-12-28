@@ -238,6 +238,39 @@ function endMic(abort=false){
  setTimeout(()=>{if(rec===r){r.asrDone=true;r.show()}},2200)
  }else micButton(false)
 }
+async function showRhythm(blob,box){
+ const Context=window.OfflineAudioContext||window.webkitOfflineAudioContext
+ if(!Context)return
+ const isCafe=lesson.id==='cafe',src=track.src,rate=state.rate
+ async function analyze(buffer){
+ const ctx=new Context(1,1,24000)
+ const data=await ctx.decodeAudioData(buffer)
+ return Core.rhythm(data.getChannelData(0),data.sampleRate)
+ }
+ let mine,ref
+ try{mine=await analyze(await blob.arrayBuffer())}catch{return}
+ if(!box.isConnected)return
+ if(!mine){box.textContent='没有检测到清晰的声音起伏，请检查麦克风或换到更安静的环境。';return}
+ if(isCafe){
+ try{ref=await analyze(await (await fetch(src)).arrayBuffer())}catch{}
+ }
+ if(!box.isConnected)return
+ function meter(name,data,speed){
+ const bars=data.peaks.map(v=>'<b style="height:'+Math.max(5,v)+'%"></b>').join('')
+ const d=(data.duration/speed).toFixed(1)
+ return '<div class="meter"><span>'+name+'</span><div aria-hidden="true">'+bars+'</div><span>'+d+' 秒</span></div>'
+ }
+ let message='每条图都从开口到收音，竖条越高，声音越响。'
+ if(mine.pause>Math.max(.6,(ref?.pause||0)/rate+.28)){
+ message='开口约 '+mine.pauseAt.toFixed(1)+' 秒后有一段约 '+mine.pause.toFixed(1)+' 秒的低音量间隔。回听这里，试着把同一意群内的词连起来。'
+ }else if(ref){
+ const ratio=mine.duration*rate/ref.duration
+ if(ratio>1.22)message='比示范用时长。先慢练词组，再连成整句，注意弱读非重读词。'
+ else if(ratio<.78)message='比示范用时短。听听有没有漏词或吞掉尾音，试着放慢一点。'
+ else message='整句时长和示范接近。对比两条音量图，听听重读的位置是否相似。'
+ }
+ box.innerHTML='<b>跟读节奏</b>'+(ref?meter('示范',ref,rate):'')+meter('我',mine,1)+'<p>'+message+'</p>'
+}
 function report(r){
  const heard=r.heard.trim()
  const feedback=$('feedback');feedback.hidden=false
@@ -261,7 +294,13 @@ function report(r){
  html='<strong>'+(url?'已录音，暂时没有逐词反馈':'没有收到语音')+'</strong><p>'+(!Recognition?'浏览器不支持语音识别，请使用新版 Chrome。':r.error==='network'?'浏览器语音服务连接失败，请检查网络。':r.error==='not-allowed'?'请允许浏览器使用语音识别。':'请靠近麦克风，等到提示后再读一遍。')+'</p><p>'+esc(tip())+'</p>'
  }
  feedback.innerHTML=html
- if(url){const audio=document.createElement('audio');audio.controls=true;audio.src=url;audio.setAttribute('aria-label','我的跟读录音');audio.onplay=()=>{if(playing||rec)stop()};feedback.append('我的录音',audio)}
+ if(url){
+ const audio=document.createElement('audio'),box=document.createElement('div')
+ audio.controls=true;audio.src=url;audio.setAttribute('aria-label','我的跟读录音')
+ audio.onplay=()=>{if(playing||rec||loop||utter){loop=false;pressed('loop',false);stop();audio.play().catch(()=>{})}}
+ box.className='rhythm';feedback.append('我的录音',audio,box)
+ showRhythm(blob,box)
+ }
  if((heard||url)&&!state.done.includes(key())){state.done.push(key());save();renderList()}
 }
 async function startMic(){
@@ -300,6 +339,7 @@ async function startMic(){
  asr.start()
  }catch{r.asrDone=true}
  }
+ if(r.audioDone&&r.asrDone){stop();$('status').textContent='浏览器不支持录音或识别，请使用新版 Chrome。';return}
  let remaining=Math.min(30,Math.max(8,Math.ceil(Core.words(row().en).length*.7+4)))
  const tick=()=>{$('status').textContent='正在录音 · '+remaining+' 秒后停止，读完可提前结束'}
  tick();r.count=setInterval(()=>{if(--remaining<=0)endMic();else tick()},1000)
@@ -308,6 +348,7 @@ async function startMic(){
  rec=null
  listen(()=>{
  if(rec!==r||r.finishing)return
+ clearTimeout(r.timeout)
  $('status').textContent='准备跟读…';r.timeout=setTimeout(begin,state.gap*1000)
  })
  rec=r

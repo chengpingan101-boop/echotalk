@@ -83,6 +83,11 @@ h1{font-size:28px;line-height:1.4;letter-spacing:-.6px;overflow-wrap:anywhere}
 #feedback,#advice{background:var(--paper);padding:15px;border-radius:12px;line-height:1.8}
 #advice{margin:-10px 0 18px}#feedback strong{font-size:17px;color:var(--green)}
 #feedback audio{display:block;width:100%;max-width:340px;height:40px;margin:10px auto}
+.rhythm:not(:empty){margin:18px auto 0;border-top:1px solid #dce4e0;padding-top:12px;max-width:480px}
+.meter{display:grid;grid-template-columns:36px 1fr 54px;gap:9px;align-items:center;margin:10px 0;font-size:13px;font-variant-numeric:tabular-nums}
+.meter div{height:32px;display:flex;align-items:center;gap:1px}
+.meter b{flex:1;background:#8090a2;border-radius:3px}
+.meter:last-of-type b{background:var(--green)}
 .ok{color:#008664}.miss,.retry{color:#cb5726;text-decoration:underline dotted;text-underline-offset:5px}
 aside{display:flex;flex-direction:column;height:0;min-height:100%}
 .listhead,.listfoot{padding:0 22px;flex:none}
