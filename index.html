@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#008866">
+<title>EchoTalk · 英语影子跟读</title>
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="core.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<button class="brand" id="home"><img src="logo.svg" width="36" height="36" alt="">EchoTalk</button>
+<nav><button id="practice" class="active"><i data-i="head"></i>跟读练习</button><button id="library"><i data-i="library"></i>素材库</button><button id="stars"><i data-i="star"></i>我的收藏</button></nav>
+<div class="tools"><button id="add" class="green"><i data-i="plus"></i>导入 YouTube</button><button class="icon" id="prefs" aria-label="练习设置" title="练习设置"><i data-i="settings"></i></button></div>
+</div></header>
+<main class="wrap">
+<div class="heading">
+<div><div class="title"><h1 id="title"></h1><span id="level"></span></div><div id="meta"></div></div>
+<div class="mode"><button id="mode" aria-pressed="true"><i data-i="wave"></i>影子跟读<span class="switch"></span></button><button class="icon" id="help" title="使用说明与快捷键" aria-label="使用说明与快捷键"><i data-i="help"></i></button></div>
+</div>
+<div class="layout">
+<section class="left">
+<div id="media">
+<div id="cover">
+<button id="big" aria-label="播放示范"><i data-i="play"></i></button>
+<div id="controls">
+<button id="play" title="播放或暂停" aria-label="播放或暂停"><i data-i="play"></i></button>
+<button id="volume" title="静音" aria-label="切换静音"><i data-i="volume"></i></button>
+<span id="time">0:00 / 0:03</span>
+<input aria-label="播放进度" type="range" id="progress" min="0" max="1000" value="0">
+<button id="speed" title="切换语速">1.0×</button>
+<button id="expand" title="全屏" aria-label="全屏"><i data-i="expand"></i></button>
+</div></div>
+<div id="youtube" hidden></div>
+</div>
+<div id="ytbar" hidden><button id="clip" class="soft"></button><button id="ytSpeed">1.0×</button><button id="voice"></button></div>
+<article class="card focus">
+<div class="line"><span id="which"></span><div><button class="icon" id="hint" title="发音技巧" aria-label="发音技巧"><i data-i="bulb"></i></button><button class="icon" id="fav" title="收藏句子" aria-label="收藏句子"><i data-i="star"></i></button></div></div>
+<div class="sentence"><div id="phrase" lang="en"></div><div id="translation"></div></div>
+<div id="advice" hidden></div>
+<div class="actions">
+<button class="round" id="prev" title="上一句 (←)" aria-label="上一句"><i data-i="prev"></i></button>
+<button class="round" id="replay" title="重听本句 (空格)" aria-label="重听本句"><i data-i="replay"></i></button>
+<button class="green" id="record"><i data-i="mic"></i>开始跟读</button>
+<button class="round" id="loop" aria-pressed="false" title="单句循环 (L)" aria-label="单句循环"><i data-i="loop"></i></button>
+<button class="round" id="next" title="下一句 (→)" aria-label="下一句"><i data-i="next"></i></button>
+</div>
+<div id="status" aria-live="polite"></div>
+<div id="feedback" hidden aria-live="polite"></div>
+</article>
+</section>
+<aside class="card">
+<div class="listhead"><h2><i data-i="list"></i>句子列表 <small id="count"></small></h2><button id="translate" aria-pressed="true">译文<span class="switch"></span></button></div>
+<div id="sentences"></div>
+<div class="listfoot"><span>练习进度</span><div><b id="done"></b></div><strong id="ratio"></strong></div>
+</aside>
+</div>
+</main>
+<dialog id="modal" aria-labelledby="dialogtitle"><div class="dialoghead"><h2 id="dialogtitle"></h2><button id="close" class="icon" aria-label="关闭"><i data-i="close"></i></button></div><div id="body"></div></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
